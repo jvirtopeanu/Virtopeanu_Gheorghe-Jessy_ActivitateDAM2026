@@ -4,14 +4,15 @@ package com.example.seminar04_1075;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.room.Room;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -19,7 +20,10 @@ public class MainActivity extends AppCompatActivity {
     private Button culegeAiBtn;
     private Button veziListaBtn;
     private Button galerieBtn;
+
     private ArrayList<Vagon> listaVagoane = new ArrayList<>();
+
+    private VagonDatabase database;
 
     private final ActivityResultLauncher<Intent> addVagonLauncher =
             registerForActivityResult(
@@ -29,28 +33,14 @@ public class MainActivity extends AppCompatActivity {
                         if (result.getResultCode() == RESULT_OK
                                 && result.getData() != null) {
 
-                            Bundle bundle = result.getData().getExtras();
+                            Vagon vagonPrimit =
+                                    result.getData().getParcelableExtra(
+                                            AddVagonActivity.EXTRA_VAGON_OBJECT
+                                    );
 
-                            if (bundle != null) {
+                            if (vagonPrimit != null) {
 
-
-                                Vagon vagonPrimit = bundle.getParcelable(
-                                        AddVagonActivity.EXTRA_VAGON_OBJECT
-                                );
-
-
-                                if (vagonPrimit != null) {
-
-                                    listaVagoane.add(vagonPrimit);
-
-                                    Toast.makeText(
-                                            MainActivity.this,
-                                            "Vagon adaugat! Total: " + listaVagoane.size(),
-                                            Toast.LENGTH_LONG
-                                    ).show();
-
-
-                                }
+                                salveazaVagonPrimit(vagonPrimit);
                             }
                         }
                     });
@@ -60,40 +50,29 @@ public class MainActivity extends AppCompatActivity {
                     new ActivityResultContracts.StartActivityForResult(),
                     result -> {
 
-                        if (result.getResultCode() == RESULT_OK
-                                && result.getData() != null) {
+                        if (result.getResultCode() == RESULT_OK) {
 
-
-                            ArrayList<Vagon> listaActualizata =
-                                    result.getData().getParcelableArrayListExtra(
-                                            "lista_vagoane"
-                                    );
-
-
-                            if (listaActualizata != null) {
-                                listaVagoane.clear();
-                                listaVagoane.addAll(listaActualizata);
-
-                                Toast.makeText(
-                                        MainActivity.this,
-                                        "Vagoane ramase: " + listaVagoane.size(),
-                                        Toast.LENGTH_SHORT
-                                ).show();
-                            }
+                            incarcaVagoane();
                         }
-                    }
-            );
+                    });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        database = Room.databaseBuilder(
+                this,
+                VagonDatabase.class,
+                "baza_date_vagoane"
+        ).allowMainThreadQueries().build();
+
         culegeBtn = findViewById(R.id.culege_btn);
         culegeAiBtn = findViewById(R.id.culege_ai_btn);
         veziListaBtn = findViewById(R.id.vezi_lista_btn);
-
         galerieBtn = findViewById(R.id.galerie_btn);
+
+        incarcaVagoane();
 
         galerieBtn.setOnClickListener(v -> {
 
@@ -105,25 +84,25 @@ public class MainActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
-
         culegeBtn.setOnClickListener(v -> {
+
             Intent intent = new Intent(
                     MainActivity.this,
                     AddVagonActivity.class
             );
+
             addVagonLauncher.launch(intent);
         });
 
-
         culegeAiBtn.setOnClickListener(v -> {
+
             Intent intent = new Intent(
                     MainActivity.this,
                     AddVagonAIActivity.class
             );
+
             addVagonLauncher.launch(intent);
         });
-
-
 
         veziListaBtn.setOnClickListener(v -> {
 
@@ -132,17 +111,78 @@ public class MainActivity extends AppCompatActivity {
                     ListaVagoaneActivity.class
             );
 
-
-            intent.putParcelableArrayListExtra(
-                    "lista_vagoane",
-                    listaVagoane
-            );
-
-
             listaVagoaneLauncher.launch(intent);
         });
+    }
 
+    private void salveazaVagonPrimit(Vagon vagon) {
+
+        VagonDatabase.executor.execute(() -> {
+
+            try {
+
+                if (vagon.getId() == 0) {
+
+                    long id = database.getVagonDAO().inserare(vagon);
+
+                    vagon.setId((int) id);
+                }
+
+                List<Vagon> vagoaneDinBD =
+                        database.getVagonDAO().selectareToate();
+
+                runOnUiThread(() -> {
+
+                    listaVagoane.clear();
+                    listaVagoane.addAll(vagoaneDinBD);
+
+                    Toast.makeText(
+                            this,
+                            "Vagon adaugat! Total: " + listaVagoane.size(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+
+            } catch (Exception e) {
+
+                runOnUiThread(() -> {
+
+                    Toast.makeText(
+                            this,
+                            "Eroare: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+            }
+        });
+    }
+
+    private void incarcaVagoane() {
+
+        VagonDatabase.executor.execute(() -> {
+
+            try {
+
+                List<Vagon> vagoaneDinBD =
+                        database.getVagonDAO().selectareToate();
+
+                runOnUiThread(() -> {
+
+                    listaVagoane.clear();
+                    listaVagoane.addAll(vagoaneDinBD);
+                });
+
+            } catch (Exception e) {
+
+                runOnUiThread(() -> {
+
+                    Toast.makeText(
+                            this,
+                            "Eroare: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+            }
+        });
     }
 }
-
-

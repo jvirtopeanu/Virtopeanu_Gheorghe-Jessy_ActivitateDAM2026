@@ -1,17 +1,26 @@
 package com.example.seminar04_1075;
 
-
 import android.os.Parcel;
 import android.os.Parcelable;
 
+import androidx.room.Entity;
+import androidx.room.PrimaryKey;
+import androidx.room.Ignore;
+
+@Entity(tableName = "vagoane")
 public class Vagon implements Parcelable {
+
+    @PrimaryKey(autoGenerate = true)
+    private int id;
+
     String tipVagon;
     double greutate;
     float gradConfort;
     boolean esteFunctional;
     double dimensiune;
 
-    public Vagon(String tipVagon, double greutate, float gradConfort, boolean esteFunctional, double dimensiune) {
+    public Vagon(String tipVagon, double greutate, float gradConfort,
+                 boolean esteFunctional, double dimensiune) {
         this.tipVagon = tipVagon;
         this.greutate = greutate;
         this.gradConfort = gradConfort;
@@ -19,6 +28,7 @@ public class Vagon implements Parcelable {
         this.dimensiune = dimensiune;
     }
 
+    @Ignore
     public Vagon() {
         this.tipVagon = "Necunoscut";
         this.greutate = 0.0;
@@ -27,7 +37,9 @@ public class Vagon implements Parcelable {
         this.dimensiune = 0.0;
     }
 
+    @Ignore
     protected Vagon(Parcel in) {
+        id = in.readInt();
         tipVagon = in.readString();
         greutate = in.readDouble();
         gradConfort = in.readFloat();
@@ -37,6 +49,7 @@ public class Vagon implements Parcelable {
 
     @Override
     public void writeToParcel(Parcel dest, int flags) {
+        dest.writeInt(id);
         dest.writeString(tipVagon);
         dest.writeDouble(greutate);
         dest.writeFloat(gradConfort);
@@ -60,6 +73,14 @@ public class Vagon implements Parcelable {
             return new Vagon[size];
         }
     };
+
+    public int getId() {
+        return id;
+    }
+
+    public void setId(int id) {
+        this.id = id;
+    }
 
     public String getTipVagon() {
         return tipVagon;

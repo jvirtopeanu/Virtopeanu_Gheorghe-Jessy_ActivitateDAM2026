@@ -1,3 +1,4 @@
+
 package com.example.seminar04_1075;
 
 import android.content.Intent;
@@ -6,21 +7,18 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
-import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.RatingBar;
 import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.Toast;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.room.Room;
 
 public class AddVagonActivity extends AppCompatActivity {
 
     public static final String EXTRA_VAGON_OBJECT = "extra_vagon_object";
-
 
     private Vagon vagonDeEditat;
 
@@ -32,13 +30,18 @@ public class AddVagonActivity extends AppCompatActivity {
     private RadioGroup dimensiuneRg;
     private Button salveazaBtn;
 
-
+    private VagonDatabase database;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_vagon);
 
+        database = Room.databaseBuilder(
+                this,
+                VagonDatabase.class,
+                "baza_date_vagoane"
+        ).allowMainThreadQueries().build();
 
         tipVagonEt = findViewById(R.id.tipVagon_et);
         greutateEt = findViewById(R.id.greutate_et);
@@ -48,7 +51,6 @@ public class AddVagonActivity extends AppCompatActivity {
         areClimatizareSw = findViewById(R.id.areClimatizare_sw);
         dimensiuneRg = findViewById(R.id.dimensiune_rg);
         salveazaBtn = findViewById(R.id.salveaza_btn);
-
 
         vagonDeEditat = getIntent().getParcelableExtra(
                 EXTRA_VAGON_OBJECT
@@ -62,9 +64,7 @@ public class AddVagonActivity extends AppCompatActivity {
                     String.valueOf(vagonDeEditat.getGreutate())
             );
 
-            confortRb.setRating(
-                    vagonDeEditat.getGradConfort()
-            );
+            confortRb.setRating(vagonDeEditat.getGradConfort());
 
             esteFunctionalCb.setChecked(
                     vagonDeEditat.isEsteFunctional()
@@ -79,18 +79,23 @@ public class AddVagonActivity extends AppCompatActivity {
             salveazaBtn.setText("Salvează modificările");
         }
 
+        String[] optiuniGarnitura = {
+                "InterCity", "Regio", "InterRegio", "Marfar"
+        };
 
-        String[] optiuniGarnitura = {"InterCity", "Regio", "InterRegio", "Marfar"};
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_dropdown_item, optiuniGarnitura);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this,
+                android.R.layout.simple_spinner_dropdown_item,
+                optiuniGarnitura
+        );
+
         garnituraSp.setAdapter(adapter);
-
 
         salveazaBtn.setOnClickListener(v -> salveazaDate());
     }
 
-
     private void salveazaDate() {
+
         String tipVagon = tipVagonEt.getText().toString().trim();
         String greutateStr = greutateEt.getText().toString().trim();
 
@@ -131,6 +136,7 @@ public class AddVagonActivity extends AppCompatActivity {
             vagonDeEditat.setDimensiune(dimensiune);
 
             vagonRezultat = vagonDeEditat;
+
         } else {
 
             vagonRezultat = new Vagon(
@@ -142,15 +148,53 @@ public class AddVagonActivity extends AppCompatActivity {
             );
         }
 
-        Intent intentRezultat = new Intent();
+        salveazaBtn.setEnabled(false);
 
-        intentRezultat.putExtra(
-                EXTRA_VAGON_OBJECT,
-                vagonRezultat
-        );
+        VagonDatabase.executor.execute(() -> {
 
-        setResult(RESULT_OK, intentRezultat);
-        finish();
+            try {
+
+                if (vagonRezultat.getId() == 0) {
+
+                    long id = database.getVagonDAO()
+                            .inserare(vagonRezultat);
+
+                    vagonRezultat.setId((int) id);
+
+                } else {
+
+                    database.getVagonDAO()
+                            .modificare(vagonRezultat);
+                }
+
+                runOnUiThread(() -> {
+
+                    Intent intentRezultat = new Intent();
+
+                    intentRezultat.putExtra(
+                            EXTRA_VAGON_OBJECT,
+                            vagonRezultat
+                    );
+
+                    Toast.makeText(this,
+                            "Vagon salvat în baza de date!",
+                            Toast.LENGTH_SHORT).show();
+
+                    setResult(RESULT_OK, intentRezultat);
+                    finish();
+                });
+
+            } catch (Exception e) {
+
+                runOnUiThread(() -> {
+
+                    salveazaBtn.setEnabled(true);
+
+                    Toast.makeText(this,
+                            "Eroare: " + e.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                });
+            }
+        });
     }
-
 }
